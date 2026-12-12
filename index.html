@@ -4,10 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#123c2d">
-  <meta name="description" content="Интерактивная карта районов Санкт-Петербурга. Сравните парки, велоинфраструктуру, транспорт и другие городские объекты.">
-  <title>LocalData — районы Санкт‑Петербурга</title>
+  <meta name="description" content="Интерактивная карта районов Санкт-Петербурга и Москвы. Сравните парки, велоинфраструктуру, транспорт и другие городские объекты.">
+  <title>LocalData — районы Санкт-Петербурга и Москвы</title>
   <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
-  <link rel="preload" href="./data/districts.geojson" as="fetch" crossorigin="anonymous" fetchpriority="low">
   <link rel="stylesheet" href="./assets/vendor/leaflet.css">
   <link rel="stylesheet" href="./assets/site.css">
   <script defer src="./assets/vendor/leaflet.js"></script>
@@ -17,13 +16,18 @@
   <a class="skip" href="#explore">К карте</a>
   <header class="top">
     <div class="shell top-inner">
-      <a class="brand" href="./" aria-label="LocalData, главная"><span class="brand-mark" data-icon="logo"></span><span>Local<span class="brand-accent">Data</span></span></a>
+      <a class="brand" id="brand-home" href="./" aria-label="LocalData, главная"><span class="brand-mark" data-icon="logo"></span><span>Local<span class="brand-accent">Data</span></span></a>
       <nav class="nav" aria-label="Основное меню">
         <a class="nav-current" href="#explore">Карта</a>
         <button type="button" class="nav-link" data-open="compare">Сравнение</button>
         <button type="button" class="nav-link" data-open="about">О проекте</button>
       </nav>
-      <span class="city"><span data-icon="pin"></span> Санкт-Петербург</span>
+      <label class="city"><span data-icon="pin"></span>
+        <select id="city-select" aria-label="Город">
+          <option value="spb">Санкт-Петербург</option>
+          <option value="moscow">Москва</option>
+        </select>
+      </label>
     </div>
   </header>
 
@@ -33,7 +37,7 @@
       <span class="hero-scale" aria-hidden="true"><i></i><i></i><i></i></span>
       <div class="hero-inner">
         <div class="hero-kicker"><span></span> ГОРОДСКИЕ ДАННЫЕ</div>
-        <h1 id="hero-title">Петербург<br><em>по районам</em></h1>
+        <h1 id="hero-title"><span id="hero-city">Петербург</span><br><em>по районам</em></h1>
         <p>Исследуйте городскую среду — от парков и велодорожек до транспорта и общественных пространств.</p>
         <a class="button button-lime" href="#explore">Открыть карту <span data-icon="arrow-right"></span></a>
       </div>
@@ -57,7 +61,7 @@
       <div class="workspace">
         <div class="map-frame">
           <div id="map" aria-label="Интерактивная карта Санкт-Петербурга"></div>
-          <div class="map-caption"><span class="status-dot"></span> Санкт-Петербург <span class="caption-sep"></span> <span id="map-count">18 районов</span></div>
+          <div class="map-caption"><span class="status-dot"></span> <span id="map-city">Санкт-Петербург</span> <span class="caption-sep"></span> <span id="map-count">18 районов</span></div>
           <div class="map-tools" aria-label="Управление картой">
             <div class="zoom-tools">
               <button type="button" id="zoom-in" aria-label="Увеличить масштаб" title="Увеличить"><span data-icon="plus"></span></button>
@@ -95,7 +99,7 @@
   <footer class="footer">
     <div class="shell footer-inner">
       <a class="brand" href="./"><span class="brand-mark" data-icon="logo"></span><span>Local<span class="brand-accent">Data</span></span></a>
-      <span>Городские данные Санкт-Петербурга</span>
+      <span id="footer-city">Городские данные Санкт-Петербурга</span>
       <button type="button" class="text-button" data-open="about">Данные и методика <span data-icon="arrow-up-right"></span></button>
     </div>
   </footer>
@@ -103,7 +107,7 @@
   <dialog id="compare-dialog" aria-labelledby="compare-title">
     <div class="dialog-body">
       <div class="dialog-head"><h2 id="compare-title">Сравнение районов</h2><button class="icon-button" type="button" data-close aria-label="Закрыть"><span data-icon="close"></span></button></div>
-      <p class="dialog-intro">Выберите до трёх районов Санкт-Петербурга.</p>
+      <p class="dialog-intro" id="compare-intro">Выберите до трёх районов Санкт-Петербурга.</p>
       <div class="compare-picker">
         <label class="sr-only" for="compare-select">Район для сравнения</label>
         <select id="compare-select"></select>
@@ -121,7 +125,7 @@
   <dialog id="about-dialog" aria-labelledby="about-title">
     <div class="dialog-body">
       <div class="dialog-head"><h2 id="about-title">Данные и методика</h2><button class="icon-button" type="button" data-close aria-label="Закрыть"><span data-icon="close"></span></button></div>
-      <p class="dialog-intro">LocalData собирает сведения о городской среде в границах 18 административных районов Санкт-Петербурга.</p>
+      <p class="dialog-intro" id="about-intro">LocalData собирает сведения о городской среде в границах 18 административных районов Санкт-Петербурга.</p>
       <dl class="method">
         <div><dt>Парки и сады</dt><dd>Парки и сады по тегам OpenStreetMap. Исключаем явно закрытые пространства, жилые сады и огороды. Объекты относим к району по картографической точке или центру границ объекта.</dd></div>
         <div><dt>Велоинфраструктура</dt><dd>Длина нанесённых на карту выделенных велодорожек и велополос после обрезки по границе района. Велопарковки отображаются отдельными точками.</dd></div>

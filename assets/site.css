@@ -43,8 +43,10 @@ button:disabled { cursor: default; opacity: .48 }
 .nav a:hover, .nav-link:hover { background: #eff3ea; color: var(--green) }
 .city { display: flex; align-items: center; justify-self: end; gap: 7px; color: #3a5443; font-size: 13px; font-weight: 750; white-space: nowrap }
 .city .icon { color: #417b53; width: 17px; height: 17px }
+.city select { background: transparent; color: inherit; font: inherit; border: 1px solid #d5e0d2; border-radius: 8px; padding: 6px 4px; cursor: pointer }
 .hero { position: relative; overflow: hidden; isolation: isolate; min-height: 352px; margin-top: 30px; border-radius: 24px; background: #163d2d; color: #f9fbf4 }
 .hero-art { position: absolute; inset: 0; z-index: -2; background: url(./petersburg.webp) center right / auto 126% no-repeat }
+[data-city="moscow"] .hero-art { background-image: url(./moscow.webp) }
 .hero::after { content: ""; z-index: -1; position: absolute; inset: 0; background: linear-gradient(90deg, #163d2d 2%, #163d2d 31%, #163d2dd9 43%, #163d2d18 69%, #163d2d16) }
 .hero-inner { position: relative; padding: 37px 52px 40px; }
 .hero-kicker { color: #d0e0bb; font-size: 10.5px; font-weight: 800; letter-spacing: .16em; display: flex; align-items: center; gap: 8px }
@@ -206,7 +208,8 @@ dialog::backdrop { background: #152e25a6; }
 @media (max-width: 640px) {
   .shell { width: calc(100% - 28px) }
   .top-inner { grid-template-columns: 1fr auto; min-height: 61px }
-  .city { display: none }
+  .top-inner .nav { grid-row: 2; grid-column: 1 / -1; justify-self: center }
+  .top-inner { gap: 5px 8px; padding-block: 8px }
   .hero { border-radius: 16px; min-height: 310px }
   .hero-inner { padding: 27px 19px 24px }
   .hero-art { background-position: 70% center }

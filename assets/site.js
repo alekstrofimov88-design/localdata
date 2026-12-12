@@ -36,12 +36,27 @@ const kinds = {
   tram: "Остановка трамвая", square: "Площадь", viewpoint: "Обзорная площадка",
 };
 const accessLabels = { yes: "Доступно для коляски", limited: "Частично доступно для коляски", no: "Недоступно для коляски", unknown: "Доступность для коляски не указана" };
-const bounds = [[59.707, 29.48], [60.255, 30.738]];
 const number = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 });
 const integer = new Intl.NumberFormat("ru-RU");
 const get = (id) => document.getElementById(id);
 const fmt = (value) => number.format(value);
 const query = new URLSearchParams(location.search);
+const isMoscow = query.get("city") === "moscow";
+const city = isMoscow ? {
+  key: "moscow", name: "Москва", genitive: "Москвы", hero: "Москва",
+  data: "./data/moscow", defaultDistrict: "Тверской",
+  bounds: [[55.12, 36.78], [56.02, 37.98]],
+  maxBounds: [[54.95, 36.38], [56.2, 38.38]],
+} : {
+  key: "spb", name: "Санкт-Петербург", genitive: "Санкт-Петербурга", hero: "Петербург",
+  data: "./data", defaultDistrict: "Центральный",
+  bounds: [[59.707, 29.48], [60.255, 30.738]],
+  maxBounds: [[59.5, 28.95], [60.52, 31.23]],
+};
+const districtNumber = new Intl.PluralRules("ru-RU");
+const escapeHTML = (value) => value.replace(/[&<>"']/g, (character) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+})[character]);
 const categoryFor = (id) => categories.find((category) => category.id === id);
 
 let summary;
@@ -107,7 +122,7 @@ function renderDistrict() {
   if (!selected) return;
   const district = districts.get(selected);
   get("district-title").textContent = district.name;
-  get("district-meta").textContent = `Санкт-Петербург · ${fmt(district.area)} км² в границах района`;
+  get("district-meta").textContent = `${city.name} · ${fmt(district.area)} км² в границах района`;
   get("district-stats").innerHTML = categories.map((c) => {
     const [value, detail, unit] = statInfo(district, c.id);
     return `<button type="button" class="stat${active === c.id ? " is-active" : ""}" data-layer="${c.id}" aria-pressed="${active === c.id}">
@@ -159,7 +174,7 @@ function drawLabels() {
     placed.push({ x: p.x, y: p.y, width: labelWidth });
     addLabel(latlng, district.name, isSelected ? "is-selected" : wide ? "" : "is-small");
   }
-  if (map.getZoom() < 12.2 && map.getBounds().contains([59.9635, 29.913])) {
+  if (!isMoscow && map.getZoom() < 12.2 && map.getBounds().contains([59.9635, 29.913])) {
     addLabel([59.9635, 29.913], "Финский залив", "geo-label");
   }
 }
@@ -199,29 +214,31 @@ async function startMap() {
   map = L.map("map", {
     preferCanvas: true, zoomControl: false, scrollWheelZoom: false,
     zoomSnap: .25, zoomDelta: .75, minZoom: 8.5, maxZoom: 17, maxBoundsViscosity: .7,
-    maxBounds: [[59.5, 28.95], [60.52, 31.23]], attributionControl: false,
+    maxBounds: city.maxBounds, attributionControl: false,
   });
   const attribution = L.control.attribution({ prefix: false }).addTo(map);
   attribution.addAttribution('&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>');
-  const pane = map.createPane("atlas-basemap");
-  pane.style.zIndex = "175";
-  pane.style.pointerEvents = "none";
-  L.imageOverlay("./assets/atlas.webp", [[59.65, 28.61], [60.35, 31.48]], { pane: "atlas-basemap", alt: "" }).addTo(map);
+  if (!isMoscow) {
+    const pane = map.createPane("atlas-basemap");
+    pane.style.zIndex = "175";
+    pane.style.pointerEvents = "none";
+    L.imageOverlay("./assets/atlas.webp", [[59.65, 28.61], [60.35, 31.48]], { pane: "atlas-basemap", alt: "" }).addTo(map);
+  }
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    minZoom: 12.5, maxZoom: 17, keepBuffer: 1, updateWhenIdle: true, maxNativeZoom: 17,
+    minZoom: isMoscow ? 8 : 12.5, maxZoom: 17, keepBuffer: 1, updateWhenIdle: true, maxNativeZoom: 17,
   }).addTo(map);
   markerLayer = L.layerGroup().addTo(map);
   labelLayer = L.layerGroup().addTo(map);
   const objectPane = map.createPane("atlas-objects");
   objectPane.style.zIndex = "450";
   objectRenderer = L.canvas({ pane: "atlas-objects", padding: .2 });
-  map.fitBounds(bounds, { padding: [15, 20], animate: false });
+  map.fitBounds(city.bounds, { padding: [15, 20], animate: false });
   map.on("moveend resize", () => { drawLabels(); drawObjects(); });
   get("zoom-in").addEventListener("click", () => map.zoomIn());
   get("zoom-out").addEventListener("click", () => map.zoomOut());
   get("reset-map").addEventListener("click", () => {
     if (active !== "all") changeLayer("all");
-    map.fitBounds(bounds, { padding: [15, 20], animate: false });
+    map.fitBounds(city.bounds, { padding: [15, 20], animate: false });
     drawLabels();
   });
   setMapMessage("Загружаем границы районов…");
@@ -250,7 +267,7 @@ async function startMap() {
 }
 
 async function readData(file) {
-  const response = await fetch(`./data/${file}`);
+  const response = await fetch(`${city.data}/${file}`);
   if (!response.ok) throw new Error(`${file}: ${response.status}`);
   return response.json();
 }
@@ -375,7 +392,7 @@ function updateSearch() {
   activeOption = -1;
   input.removeAttribute("aria-activedescendant");
   results.innerHTML = visibleOptions.length
-    ? visibleOptions.map((d) => `<button type="button" class="search-option" id="option-${d.id}" data-option="${d.id}" role="option" aria-selected="false" tabindex="-1">${d.name}</button>`).join("")
+    ? visibleOptions.map((d) => `<button type="button" class="search-option" id="option-${d.id}" data-option="${d.id}" role="option" aria-selected="false" tabindex="-1">${escapeHTML(d.name)}</button>`).join("")
     : '<p class="empty-result">Район не найден</p>';
   results.hidden = false;
   input.setAttribute("aria-expanded", "true");
@@ -440,7 +457,7 @@ function renderCompare() {
   const existing = select.value;
   const remaining = summary ? summary.districts.filter(({ id }) => !comparison.includes(id)) : [];
   select.innerHTML = '<option value="">Выбрать район</option>' + remaining.map((d) =>
-    `<option value="${d.id}">${d.name}</option>`
+    `<option value="${d.id}">${escapeHTML(d.name)}</option>`
   ).join("");
   if (remaining.some((d) => d.id === existing)) select.value = existing;
   select.disabled = !summary || comparison.length >= 3;
@@ -453,7 +470,10 @@ function renderCompare() {
     return;
   }
   const items = comparison.map((id) => districts.get(id));
-  const headings = items.map((d) => `<th scope="col"><div class="remove-district">${d.name}<button type="button" data-remove="${d.id}" aria-label="Убрать район ${d.name}">${icon("close")}</button></div></th>`).join("");
+  const headings = items.map((d) => {
+    const name = escapeHTML(d.name);
+    return `<th scope="col"><div class="remove-district">${name}<button type="button" data-remove="${d.id}" aria-label="Убрать район ${name}">${icon("close")}</button></div></th>`;
+  }).join("");
   const dataRows = [
     ["Площадь", ...items.map((d) => `${fmt(d.area)} км²`)],
     ...categories.map((c) => [c.title, ...items.map((d) => {
@@ -525,6 +545,28 @@ function setupActions() {
 }
 
 async function init() {
+  const citySelect = get("city-select");
+  citySelect.value = city.key;
+  if (isMoscow) get("brand-home").href = "./?city=moscow";
+  citySelect.addEventListener("change", () => {
+    const url = new URL(location.href);
+    ["district", "compare", "view", "city"].forEach((key) => url.searchParams.delete(key));
+    if (citySelect.value === "moscow") url.searchParams.set("city", "moscow");
+    location.assign(url.href);
+  });
+  document.documentElement.dataset.city = city.key;
+  document.title = `LocalData — районы ${city.genitive}`;
+  document.querySelector('meta[name="description"]').content =
+    `Интерактивная карта районов ${city.genitive}. Сравните парки, велоинфраструктуру, транспорт и другие городские объекты.`;
+  get("hero-city").textContent = city.hero;
+  get("map-city").textContent = city.name;
+  get("map").setAttribute("aria-label", `Интерактивная карта ${city.genitive}`);
+  get("district-title").textContent = city.defaultDistrict;
+  get("district-meta").textContent = city.name;
+  get("footer-city").textContent = `Городские данные ${city.genitive}`;
+  get("compare-intro").textContent = `Выберите до трёх районов ${city.genitive}.`;
+  get("about-intro").textContent = `LocalData собирает сведения о городской среде в границах районов ${city.genitive}.`;
+  get("map-count").textContent = "";
   setIcons();
   renderLayers();
   renderLegend();
@@ -535,7 +577,12 @@ async function init() {
     summary = await readData("summary.json");
     summary.districts.sort((a, b) => a.name.localeCompare(b.name, "ru"));
     districts = new Map(summary.districts.map((district) => [district.id, district]));
-    selected = districts.has(query.get("district")) ? query.get("district") : "1114902";
+    selected = districts.has(query.get("district"))
+      ? query.get("district")
+      : (summary.districts.find((district) => district.name === city.defaultDistrict) ?? summary.districts[0]).id;
+    const count = districts.size;
+    const suffix = { one: "район", few: "района", many: "районов" }[districtNumber.select(count)];
+    get("map-count").textContent = `${count} ${suffix}`;
     comparison = [...new Set((query.get("compare") || "").split(",").filter((id) => districts.has(id)))].slice(0, 3);
     const date = new Intl.DateTimeFormat("ru-RU", { dateStyle: "long", timeZone: "UTC" }).format(new Date(summary.date));
     get("data-source").innerHTML = `Снимок данных от ${date} Данные и геометрия <a href="https://www.openstreetmap.org/copyright">© участники OpenStreetMap</a>, лицензия <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>.`;
